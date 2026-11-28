@@ -251,7 +251,6 @@ details.panel-alert summary{cursor:pointer;}details.panel-alert ul{margin:8px 0 
 <input class="input" type="date" id="panel-hasta" style="flex:0 0 150px;margin:0;" onchange="renderPanelAdmin()"/>
 <span id="panel-rango-info" class="otime" style="margin-left:auto;"></span>
 </div>
-<div class="card" id="panel-facturas-periodo" aria-live="polite"></div>
 <div id="panel-sinfecha"></div><div class="panel-kpi-grid" id="panel-kpis"></div>
 <div class="panel-chart-grid">
 <div class="panel-chart-box" style="grid-column:1/-1;min-width:0;"><h4>Semana a semana</h4><div class="otime" style="margin-bottom:6px;">Semanas del rango elegido arriba (lunes a domingo). Barras: kilos de servicios pesados/entregados por su fecha de recogida. Línea: facturado EMITIDO esa semana, sin IGIC: facturas por su fecha de emisión; lo facturado solo en factura mensual/de periodo cuenta una vez, por el alta de su primera mensual, sin duplicar servicios ya facturados. Línea discontinua: % beneficio = (facturado − coste interno de lo facturado) / facturado; no se dibuja si falta algún coste.</div><div style="position:relative;height:300px;max-width:100%;overflow:hidden;"><canvas id="panelSemanalChart" style="max-width:100%;"></canvas></div><div id="panel-semanal-aviso" class="otime" style="margin-top:6px;"></div></div>
