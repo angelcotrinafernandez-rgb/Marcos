@@ -493,6 +493,12 @@ details.panel-alert summary{cursor:pointer;}details.panel-alert ul{margin:8px 0 
 <div id="fmNifFilterWrap" class="hidden" style="margin-bottom:10px;">
 <input class="input" id="fmFiltroNif" placeholder="🔍 Buscar NIF/CIF (solo números)..." oninput="filtrarNif(this.value)"/>
 </div>
+<div class="fld-label">Qué facturar:</div>
+<select class="input" id="fmContenido" style="margin-bottom:10px;">
+<option value="todo">Todo (lavado y venta de textil, en facturas separadas)</option>
+<option value="textil">Solo venta de textil</option>
+<option value="lavado">Solo lavado</option>
+</select>
 <div class="fld-label">Rango de fechas:</div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
 <div><div class="fld-label">Desde:</div><input class="input" type="date" id="fmFechaDesde" style="margin-bottom:0;"/></div>
@@ -1393,8 +1399,9 @@ clientIds={};clientsWithNif.forEach(function(c){clientIds[c.id]=c;});
 }else{clientIds=null;}
 var lines = getServiciosEnRango(modo==='nif'?clientIds:null, desdeStr, hastaStr);
 if(modo!=='nif'){lines=lines.filter(function(s){return s.clienteId===val;});}
-if(!lines.length){showToast('⚠️ No hay lavados facturables en ese rango','error');return;}
-previewPendiente={modo:modo,val:val,tipo:tipo,periodoKey:periodoKey,desdeStr:desdeStr,hastaStr:hastaStr,lines:lines,clientIds:clientIds,observaciones:{}};
+var selCont=document.getElementById('fmContenido');var contenido=selCont?selCont.value:'todo';lines=fmFiltrarContenido(lines,contenido);
+if(!lines.length){showToast(contenido==='textil'?'⚠️ No hay ventas de textil facturables en ese rango':'⚠️ No hay lavados facturables en ese rango','error');return;}
+previewPendiente={contenido:contenido,modo:modo,val:val,tipo:tipo,periodoKey:periodoKey,desdeStr:desdeStr,hastaStr:hastaStr,lines:lines,clientIds:clientIds,observaciones:{}};
 var nYaFact=lines.filter(function(sv){return sv.facturaId;}).length;
 var html='<h4 style="margin-bottom:10px;">📋 Servicios a facturar ('+lines.length+')</h4>';
 var nTx=lines.filter(function(sv){return !!fmTextilDe(sv);}).length;if(nTx>0&&nTx<lines.length){html+='<div style="margin-bottom:10px;padding:8px 10px;border:1px solid var(--gold);border-radius:8px;color:var(--gold);font-size:13px;">ℹ️ El rango mezcla lavado y venta de textil: se emitirán DOS facturas separadas (lavado y textil), cada una con su número.</div>';}else if(nTx>0){html+='<div style="margin-bottom:10px;font-size:13px;">ℹ️ Factura de venta de textil: una línea por material.</div>';}
@@ -1426,17 +1433,17 @@ if(sv){sv.notaEntrega=obs.trim();db.ref('servicios/'+sid).update({notaEntrega:ob
 }
 });
 cerrarPreviewFactura();
-if(pp.modo==='nif'){generarPDFPorNIF(pp.val, pp.tipo, pp.periodoKey, pp.desdeStr, pp.hastaStr);}
-else{generarPDFMensual(pp.val, pp.tipo, pp.periodoKey, pp.desdeStr, pp.hastaStr);}
+if(pp.modo==='nif'){generarPDFPorNIF(pp.val, pp.tipo, pp.periodoKey, pp.desdeStr, pp.hastaStr, pp.contenido);}
+else{generarPDFMensual(pp.val, pp.tipo, pp.periodoKey, pp.desdeStr, pp.hastaStr, pp.contenido);}
 }
 function cerrarPreviewFactura(){previewPendiente=null;document.getElementById('facturaPreviewModal').classList.add('hidden');}
 function getServiciosEnRango(clientIds, desdeStr, hastaStr){var desdeTime = new Date(desdeStr+'T00:00:00').getTime();var hastaTime = new Date(hastaStr+'T23:59:59').getTime();return servicios.filter(function(s){if(clientIds && !clientIds[s.clienteId]) return false;if(['PESADO','ENTREGADO'].indexOf(s.estado)===-1) return false;if(!(Number(s.total)||0)>0) return false;var t = fechaRecogidaCascada(s) || s.tsPesado || s.createdAtLocal;return t >= desdeTime && t <= hastaTime;}).sort(function(a,b){return(a.createdAtLocal||0)-(b.createdAtLocal||0);});}
-function generarPDFPorNIF(nif, tipo, periodoKey, desdeStr, hastaStr){if(typeof window.jspdf==='undefined'||!window.jspdf.jsPDF){showToast('❌ Librería PDF no cargada','error');return;}var clientsWithNif=clientes.filter(function(c){return c.nif===nif;});if(!clientsWithNif.length){showToast('⚠️ No hay clientes con ese NIF','error');return;}var clientIds={};clientsWithNif.forEach(function(c){clientIds[c.id]=c;});var lines = getServiciosEnRango(clientIds, desdeStr, hastaStr);if(!lines.length){showToast('⚠️ No hay lavados facturables en ese rango','error');return;}
+function generarPDFPorNIF(nif, tipo, periodoKey, desdeStr, hastaStr, contenido){if(typeof window.jspdf==='undefined'||!window.jspdf.jsPDF){showToast('❌ Librería PDF no cargada','error');return;}var clientsWithNif=clientes.filter(function(c){return c.nif===nif;});if(!clientsWithNif.length){showToast('⚠️ No hay clientes con ese NIF','error');return;}var clientIds={};clientsWithNif.forEach(function(c){clientIds[c.id]=c;});var lines = getServiciosEnRango(clientIds, desdeStr, hastaStr);if(!lines.length){showToast('⚠️ No hay lavados facturables en ese rango','error');return;}
 var keyBase='NIF_'+String(nif).replace(/[^a-zA-Z0-9]/g,'_')+'_'+periodoKey;
 fmPartesFactura(keyBase,lines,function(k){return db.ref('facturasMensuales/'+k).once('value').then(function(s){return s.val();});},function(partes){
 if(!partes.length){showToast('⚠️ Nada que facturar en ese rango','error');return;}
 (function sig(i){if(i>=partes.length)return;var P=partes[i];ensureFacturaMensualNIF(nif, tipo, periodoKey, function(rec,key){fmConSnapshot(rec,key,P.lines,desdeStr,hastaStr,function(L,d,h){buildPDFNIF(nif, tipo, periodoKey, d, h, L, clientIds, rec);setTimeout(function(){sig(i+1);},1500);});},P.suf);})(0);
-});}
+},contenido);}
 function ensureFacturaMensualNIF(nif, tipo, periodoKey, cb, suf){suf=suf||'';var safeNif=String(nif).replace(/[^a-zA-Z0-9]/g,'_');var key='NIF_'+safeNif+'_'+periodoKey+suf;db.ref('facturasMensuales/'+key).once('value').then(function(s){var rec=s.val();if(rec&&rec.numero){cb(rec,key);return;}nextNumeroFactura(tipo, periodoKey, function(num){var newRec={numero:num, tipo:tipo, periodoKey:periodoKey, nif:nif, createdAt:Date.now()};if(suf)newRec.sufijo=suf;db.ref('facturasMensuales/'+key).set(newRec).then(function(){cb(newRec,key);});});});}
 function buildPDFNIF(nif, tipo, periodoKey, desdeStr, hastaStr, lines, clientIds, rec){
 var jsPDF=window.jspdf.jsPDF;var doc=new jsPDF();
@@ -1488,32 +1495,33 @@ doc.save('Factura_'+rec.numero+'.pdf');
 showToast('✅ PDF agrupado descargado: '+rec.numero,'success');
 }
 function fmSnapMixto(rec){return !!(rec&&rec.snapshot&&rec.snapshot.lines&&rec.snapshot.lines.some(function(l){return Number(l.igicPct)===3&&(Number(l.kg)||0)<=0.01&&(Number(l.precioKilo)||0)===0;}));}
-function fmPartesFactura(keyBase,lines,leer,cb){
+function fmFiltrarContenido(lines,contenido){if(contenido==='textil')return lines.filter(function(x){return !!fmTextilDe(x);});if(contenido==='lavado')return lines.filter(function(x){return !fmTextilDe(x);});return lines;}
+function fmPartesFactura(keyBase,lines,leer,cb,contenido){
 Promise.all([leer(keyBase),leer(keyBase+'_TX'),leer(keyBase+'_LV')]).then(function(rs){
-var r0=rs[0],rt=rs[1],rl=rs[2];var tex=lines.filter(function(x){return !!fmTextilDe(x);});var was=lines.filter(function(x){return !fmTextilDe(x);});var partes=[];
+var r0=rs[0],rt=rs[1],rl=rs[2];if(contenido==='textil'){var t0=lines.filter(function(x){return !!fmTextilDe(x);});cb(t0.length?[{suf:'_TX',lines:t0}]:[]);return;}var tex=lines.filter(function(x){return !!fmTextilDe(x);});var was=lines.filter(function(x){return !fmTextilDe(x);});var partes=[];
 if(r0&&r0.numero){
  if(fmSnapMixto(r0)){
   var dividir=!!((rt&&rt.numero)||(rl&&rl.numero));
   if(!dividir)dividir=confirm('Ya existe la factura '+r0.numero+' (formato antiguo, con textil y lavado juntos).\n\nAceptar: emitir facturas NUEVAS separadas (lavado por un lado y venta de textil por otro, con números nuevos).\nCancelar: solo volver a descargar la factura antigua.');
-  if(dividir){if(was.length)partes.push({suf:'_LV',lines:was});if(tex.length)partes.push({suf:'_TX',lines:tex});}
+  if(dividir){if(was.length)partes.push({suf:'_LV',lines:was});if(tex.length&&contenido!=='lavado')partes.push({suf:'_TX',lines:tex});}
   else partes.push({suf:'',lines:lines});
  }else{
   partes.push({suf:'',lines:lines});
-  if(r0.snapshot&&tex.length)partes.push({suf:'_TX',lines:tex});
+  if(r0.snapshot&&tex.length&&contenido!=='lavado')partes.push({suf:'_TX',lines:tex});
  }
 }else{
  if(was.length)partes.push({suf:'',lines:was});
- if(tex.length)partes.push({suf:'_TX',lines:tex});
+ if(tex.length&&contenido!=='lavado')partes.push({suf:'_TX',lines:tex});
 }
 cb(partes);
 }).catch(function(e){showToast('❌ Error al leer facturas: '+e.message,'error');});
 }
-function generarPDFMensual(clientId, tipo, periodoKey, desdeStr, hastaStr){if(typeof window.jspdf==='undefined'||!window.jspdf.jsPDF){showToast('❌ Librería PDF no cargada','error');return;}var c=clientById(clientId);if(!c){showToast('⚠️ Cliente no encontrado','error');return;}var lines = getServiciosEnRango(null, desdeStr, hastaStr).filter(function(s){return s.clienteId===clientId;});if(!lines.length){showToast('⚠️ No hay lavados facturables en ese rango','error');return;}
+function generarPDFMensual(clientId, tipo, periodoKey, desdeStr, hastaStr, contenido){if(typeof window.jspdf==='undefined'||!window.jspdf.jsPDF){showToast('❌ Librería PDF no cargada','error');return;}var c=clientById(clientId);if(!c){showToast('⚠️ Cliente no encontrado','error');return;}var lines = getServiciosEnRango(null, desdeStr, hastaStr).filter(function(s){return s.clienteId===clientId;});if(!lines.length){showToast('⚠️ No hay lavados facturables en ese rango','error');return;}
 var keyBase=clientId+'_'+periodoKey;
 fmPartesFactura(keyBase,lines,function(k){return db.ref('facturasMensuales/'+k).once('value').then(function(s){return s.val();});},function(partes){
 if(!partes.length){showToast('⚠️ Nada que facturar en ese rango','error');return;}
 (function sig(i){if(i>=partes.length)return;var P=partes[i];ensureFacturaMensual(clientId, tipo, periodoKey, function(rec,key){fmConSnapshot(rec,key,P.lines,desdeStr,hastaStr,function(L,d,h){buildPDF(c, tipo, periodoKey, d, h, L, rec);setTimeout(function(){sig(i+1);},1500);});},P.suf);})(0);
-});}
+},contenido);}
 function ensureFacturaMensual(clientId, tipo, periodoKey, cb, suf){suf=suf||'';var key=clientId+'_'+periodoKey+suf;db.ref('facturasMensuales/'+key).once('value').then(function(s){var rec=s.val();if(rec&&rec.numero){cb(rec,key);return;}nextNumeroFactura(tipo, periodoKey, function(num){var newRec={numero:num, tipo:tipo, periodoKey:periodoKey, clientId:clientId, createdAt:Date.now()};if(suf)newRec.sufijo=suf;db.ref('facturasMensuales/'+key).set(newRec).then(function(){cb(newRec,key);});});});}
 function buildPDF(c, tipo, periodoKey, desdeStr, hastaStr, lines, rec){
 var jsPDF=window.jspdf.jsPDF;var doc=new jsPDF();
