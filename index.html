@@ -1404,7 +1404,7 @@ if(!lines.length){showToast(contenido==='textil'?'⚠️ No hay ventas de textil
 previewPendiente={contenido:contenido,modo:modo,val:val,tipo:tipo,periodoKey:periodoKey,desdeStr:desdeStr,hastaStr:hastaStr,lines:lines,clientIds:clientIds,observaciones:{}};
 var nYaFact=lines.filter(function(sv){return sv.facturaId;}).length;
 var html='<h4 style="margin-bottom:10px;">📋 Servicios a facturar ('+lines.length+')</h4>';
-var nTx=lines.filter(function(sv){return !!fmTextilDe(sv);}).length;if(nTx>0&&nTx<lines.length){html+='<div style="margin-bottom:10px;padding:8px 10px;border:1px solid var(--gold);border-radius:8px;color:var(--gold);font-size:13px;">ℹ️ El rango mezcla lavado y venta de textil: se emitirán DOS facturas separadas (lavado y textil), cada una con su número.</div>';}else if(nTx>0){html+='<div style="margin-bottom:10px;font-size:13px;">ℹ️ Factura de venta de textil: una línea por material.</div>';}
+var nTx=lines.filter(function(sv){return !!fmTextilDe(sv);}).length;if(nTx>0&&nTx<lines.length){html+='<div style="margin-bottom:10px;padding:8px 10px;border:1px solid var(--gold);border-radius:8px;color:var(--gold);font-size:13px;">ℹ️ El rango mezcla lavado y venta de textil: se emitirán DOS facturas separadas (lavado y textil), cada una con su número.<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"><button class="btn btn-grey" onclick="fmElegirContenido(\'textil\')">Solo textil</button><button class="btn btn-grey" onclick="fmElegirContenido(\'lavado\')">Solo lavado</button><button class="btn btn-grey" onclick="fmElegirContenido(\'todo\')">Las dos</button></div><div style="margin-top:6px;font-size:12px;">Ahora: '+(contenido==='textil'?'solo textil':contenido==='lavado'?'solo lavado':'las dos')+'</div></div>';}else if(nTx>0){html+='<div style="margin-bottom:10px;font-size:13px;">ℹ️ Factura de venta de textil: una línea por material.</div>';}
 if(nYaFact>0){html+='<div style="margin-bottom:10px;padding:8px 10px;border:1px solid var(--gold);border-radius:8px;color:var(--gold);font-size:13px;">⚠️ '+nYaFact+' servicio(s) ya tenían una factura auto-generada (marcados 🧾). Revisa para no facturar dos veces lo mismo.</div>';}
 html+='<table class="preview-table"><tr><th>F. Rec</th><th>Kg</th><th>€/Kg</th><th>Total</th><th>📝 Observación</th></tr>';
 lines.forEach(function(sv,i){
@@ -1419,6 +1419,7 @@ html+='<div style="margin-top:10px;padding:10px;background:var(--bg2);border-rad
 document.getElementById('fpContenido').innerHTML=html;
 document.getElementById('facturaPreviewModal').classList.remove('hidden');
 }
+function fmElegirContenido(v){var sel=document.getElementById('fmContenido');if(sel)sel.value=v;cerrarPreviewFactura();adminGenerarFM();}
 function editarPreviewFactura(){
 showToast('✏️ Edita las observaciones en la tabla y pulsa "Descargar PDF"','success');
 }
